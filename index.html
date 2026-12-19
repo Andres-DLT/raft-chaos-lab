@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Raft Chaos Lab — Consenso Raft en vivo y simulador de caos</title>
+  <meta name="description" content="Implementación real de consenso distribuido Raft en el navegador con simulador de caos: corta cables entre nodos, provoca split-brain, mata líderes, inyecta pérdida de paquetes y verifica los invariantes de seguridad.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="masthead">
+      <div class="masthead-brand">
+        <img src="assets/favicon.svg" alt="" width="38" height="38" class="brand-mark">
+        <div>
+          <h1 data-i18n="appTitle">Raft Chaos Lab</h1>
+          <p class="masthead-subtitle" data-i18n="appSubtitle">
+            Consenso distribuido Raft real en el navegador + laboratorio de caos: corta cables, provoca split-brain, mata líderes y observa la recuperación de logs.
+          </p>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
+        <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+      </div>
+    </header>
+
+    <section class="telemetry-strip" aria-label="Estado del clúster Raft">
+      <div class="metric">
+        <span class="metric-label" data-i18n="mTerm">Término máximo</span>
+        <strong id="metric-term" class="metric-value mono">T0</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mLeader">Líder activo</span>
+        <strong id="metric-leader" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mCommitted">Entradas confirmadas</span>
+        <strong id="metric-committed" class="metric-value mono">0</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mPackets">RPC en vuelo</span>
+        <strong id="metric-packets" class="metric-value mono">0</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mSafety">Invariantes Raft</span>
+        <strong id="metric-safety" class="metric-value mono">3/3 OK</strong>
+      </div>
+    </section>
+
+    <!-- Consola de caos y parámetros de red -->
+    <section class="chaos-deck" aria-label="Inyección de caos y controles de red">
+      <div class="btn-group">
+        <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
+        <button type="button" id="btn-write" class="btn btn-accent" data-i18n="btnWrite">+ Escribir comando</button>
+        <button type="button" id="btn-kill-leader" class="btn btn-warn" data-i18n="btnKillLeader">Matar líder</button>
+        <button type="button" id="btn-split-brain" class="btn btn-warn" data-i18n="btnSplitBrain">Split-Brain (3 vs 2)</button>
+        <button type="button" id="btn-isolate-leader" class="btn btn-secondary" data-i18n="btnIsolateLeader">Aislar líder</button>
+        <button type="button" id="btn-heal-all" class="btn btn-secondary" data-i18n="btnHealAll">Sanar red y nodos</button>
+      </div>
+
+      <div class="network-sliders">
+        <label class="slider-field">
+          <span><span data-i18n="speedLabel">Velocidad</span> <strong id="speed-value" class="mono">1.0×</strong></span>
+          <input type="range" id="speed-slider" min="0.2" max="2.5" step="0.1" value="1.0">
+        </label>
+        <label class="slider-field">
+          <span><span data-i18n="latencyLabel">Latencia red</span> <strong id="latency-value" class="mono">260 ms</strong></span>
+          <input type="range" id="latency-slider" min="120" max="850" step="20" value="260">
+        </label>
+        <label class="slider-field">
+          <span><span data-i18n="dropLabel">Pérdida paquetes</span> <strong id="drop-value" class="mono">0%</strong></span>
+          <input type="range" id="drop-slider" min="0" max="45" step="5" value="0">
+        </label>
+      </div>
+    </section>
+
+    <main class="workspace-grid">
+      <article class="panel-card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="topoTitle">Topología interactiva del clúster</h2>
+            <p class="muted-note" data-i18n="topoHint">Clic en un nodo: derribar / reiniciar · Clic en un cable: cortar / reconectar</p>
+          </div>
+          <div class="rpc-legend mono">
+            <span class="pill-rv">RV</span>
+            <span class="pill-ae">AE</span>
+            <span class="pill-ok">OK</span>
+          </div>
+        </div>
+        <div class="svg-stage">
+          <svg id="raft-topology-svg" viewBox="0 0 620 400" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </article>
+
+      <div class="right-column">
+        <article class="panel-card">
+          <h2 data-i18n="logsTitle">Logs replicados y máquina de estados</h2>
+          <p class="muted-note" style="margin: -4px 0 10px;" data-i18n="logsHint">Borde sólido = confirmado por quórum · borde punteado = sin confirmar</p>
+          <div id="raft-log-matrix" class="log-matrix"></div>
+        </article>
+
+        <article class="panel-card">
+          <h2 data-i18n="eventsTitle">Bitácora de eventos Raft</h2>
+          <div id="raft-event-list" class="event-list"></div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span data-i18n="footerNote">Raft Chaos Lab — Protocolo Raft (Ongaro & Ousterhout) + simulador de caos en JS puro</span>
+      <a href="https://github.com/Andres-DLT/raft-chaos-lab" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
+    </footer>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

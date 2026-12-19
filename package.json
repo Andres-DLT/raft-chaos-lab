@@ -1,0 +1,21 @@
+{
+  "name": "raft-chaos-lab",
+  "version": "1.0.0",
+  "description": "Implementación real de consenso Raft en el navegador + laboratorio interactivo de caos: cortar cables, split-brain, matar líderes, latencia/pérdida de paquetes, recuperación de logs y verificador de invariantes de seguridad.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "serve": "python3 -m http.server 8769"
+  },
+  "keywords": [
+    "raft",
+    "consensus",
+    "distributed-systems",
+    "chaos-engineering",
+    "split-brain",
+    "visualization",
+    "javascript"
+  ],
+  "author": "Andres De La Torre F.",
+  "license": "MIT"
+}
