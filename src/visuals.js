@@ -1,6 +1,7 @@
 /**
- * Visualizador SVG de topología Raft interactiva (cables clicables, medidor
- * radial de timeout de elección, paquetes RPC animados) y matriz de logs replicados.
+ * Visualizador SVG de topología Raft interactiva (envolventes de quórum Mayoría/Minoría,
+ * cables clicables, medidor radial de timeout, paquetes RPC en lenguaje humano/técnico)
+ * y matriz de logs replicados.
  */
 
 import { ROLE } from './raft.js';
@@ -21,19 +22,125 @@ function packetColor(type, dark) {
   return dark ? '#49b3a9' : '#176962';
 }
 
-export function renderTopology(svg, cluster, { dark = false, onToggleLink, onToggleNode }) {
+export function computeConnectedComponents(cluster) {
+  const visited = new Set();
+  const comps = [];
+  for (const n of cluster.nodes) {
+    if (!n.alive || visited.has(n.id)) continue;
+    const comp = [];
+    const stack = [n.id];
+    visited.add(n.id);
+    while (stack.length) {
+      const cur = stack.pop();
+      comp.push(cur);
+      for (const other of cluster.nodes) {
+        if (!other.alive || visited.has(other.id)) continue;
+        if (!cluster.isLinkCut(cur, other.id)) {
+          visited.add(other.id);
+          stack.push(other.id);
+        }
+      }
+    }
+    comp.sort((a, b) => a - b);
+    comps.push(comp);
+  }
+  return comps;
+}
+
+export function renderTopology(
+  svg,
+  cluster,
+  { dark = false, guided = true, lang = 'es', onToggleLink, onToggleNode }
+) {
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   const W = 620;
-  const H = 400;
+  const H = 408;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-  const pos = nodePositions(cluster.nodeCount, W / 2, H / 2 + 6, 146);
+  const pos = nodePositions(cluster.nodeCount, W / 2, H / 2 + 12, 142);
   const ink = dark ? '#ece7dc' : '#171511';
   const faint = dark ? '#877f72' : '#8a8275';
   const surface = dark ? '#23201c' : '#ffffff';
   const vermilion = dark ? '#e06d49' : '#c2451f';
   const cobalt = dark ? '#5c98dc' : '#1b4d89';
+  const teal = dark ? '#49b3a9' : '#176962';
   const ochre = dark ? '#d89b3c' : '#a6690d';
+
+  // 0. Envolventes visuales de quórum (Mayoría vs. Minoría) cuando hay partición o nodos caídos
+  const comps = computeConnectedComponents(cluster);
+  const showPartitions = comps.length > 1 || cluster.cutLinks.size > 0 || cluster.nodes.some((n) => !n.alive);
+  if (showPartitions && comps.length > 0) {
+    const partG = document.createElementNS(SVG_NS, 'g');
+    const pad = 52;
+    for (const comp of comps) {
+      if (!comp.length) continue;
+      const isMajority = comp.length >= cluster.quorum;
+      const color = isMajority ? teal : vermilion;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const nid of comp) {
+        const p = pos[nid];
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const rx = minX - pad;
+      const ry = minY - pad;
+      const rw = maxX - minX + pad * 2;
+      const rh = maxY - minY + pad * 2;
+
+      const box = document.createElementNS(SVG_NS, 'rect');
+      box.setAttribute('x', rx.toFixed(1));
+      box.setAttribute('y', ry.toFixed(1));
+      box.setAttribute('width', rw.toFixed(1));
+      box.setAttribute('height', rh.toFixed(1));
+      box.setAttribute('rx', '26');
+      box.setAttribute('fill', isMajority ? (dark ? 'rgba(73,179,169,0.08)' : 'rgba(23,105,98,0.06)') : (dark ? 'rgba(224,109,73,0.10)' : 'rgba(194,69,31,0.07)'));
+      box.setAttribute('stroke', color);
+      box.setAttribute('stroke-width', '1.8');
+      box.setAttribute('stroke-dasharray', isMajority ? '6 4' : '4 4');
+      box.style.pointerEvents = 'none';
+      partG.appendChild(box);
+
+      const labelTxt = isMajority
+        ? lang === 'en'
+          ? `Majority ${comp.length}/${cluster.nodeCount} ✓`
+          : `Mayoría ${comp.length}/${cluster.nodeCount} ✓`
+        : lang === 'en'
+          ? `Minority ${comp.length}/${cluster.nodeCount} ✗`
+          : `Minoría ${comp.length}/${cluster.nodeCount} ✗`;
+
+      const pillW = 128;
+      const pillX = Math.max(8, Math.min(W - pillW - 8, (minX + maxX) / 2 - pillW / 2));
+      const pillY = Math.max(6, ry - 12);
+
+      const pill = document.createElementNS(SVG_NS, 'rect');
+      pill.setAttribute('x', pillX.toFixed(1));
+      pill.setAttribute('y', pillY.toFixed(1));
+      pill.setAttribute('width', String(pillW));
+      pill.setAttribute('height', '20');
+      pill.setAttribute('rx', '10');
+      pill.setAttribute('fill', color);
+      pill.style.pointerEvents = 'none';
+      partG.appendChild(pill);
+
+      const t = document.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', (pillX + pillW / 2).toFixed(1));
+      t.setAttribute('y', (pillY + 13.5).toFixed(1));
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-family', 'IBM Plex Sans, sans-serif');
+      t.setAttribute('font-size', '10.5');
+      t.setAttribute('font-weight', '700');
+      t.setAttribute('fill', '#ffffff');
+      t.style.pointerEvents = 'none';
+      t.textContent = labelTxt;
+      partG.appendChild(t);
+    }
+    svg.appendChild(partG);
+  }
 
   // 1. Enlaces clicables entre todos los pares de nodos
   const linksG = document.createElementNS(SVG_NS, 'g');
@@ -82,7 +189,7 @@ export function renderTopology(svg, cluster, { dark = false, onToggleLink, onTog
   }
   svg.appendChild(linksG);
 
-  // 2. Paquetes RPC en vuelo
+  // 2. Paquetes RPC en vuelo (etiquetas humanas en Guiado, siglas en Laboratorio)
   const pktG = document.createElementNS(SVG_NS, 'g');
   for (const msg of cluster.inFlight) {
     const p1 = pos[msg.from];
@@ -92,10 +199,21 @@ export function renderTopology(svg, cluster, { dark = false, onToggleLink, onTog
     const py = p1.y + (p2.y - p1.y) * t;
     const col = msg.dropped ? vermilion : packetColor(msg.type, dark);
 
+    let text;
+    if (guided) {
+      if (msg.type === 'RV') text = lang === 'en' ? 'Vote' : 'Voto';
+      else if (msg.type === 'RV-RES') text = 'V✓';
+      else if (msg.type === 'AE') text = lang === 'en' ? 'Data' : 'Dato';
+      else text = 'OK';
+    } else {
+      text = msg.type === 'RV-RES' ? 'V✓' : msg.type === 'AE-RES' ? 'OK' : msg.type;
+    }
+
+    const pw = guided ? 36 : 30;
     const pill = document.createElementNS(SVG_NS, 'rect');
-    pill.setAttribute('x', (px - 15).toFixed(1));
+    pill.setAttribute('x', (px - pw / 2).toFixed(1));
     pill.setAttribute('y', (py - 8).toFixed(1));
-    pill.setAttribute('width', '30');
+    pill.setAttribute('width', String(pw));
     pill.setAttribute('height', '16');
     pill.setAttribute('rx', '4');
     pill.setAttribute('fill', col);
@@ -109,7 +227,7 @@ export function renderTopology(svg, cluster, { dark = false, onToggleLink, onTog
     lbl.setAttribute('font-size', '8.5');
     lbl.setAttribute('font-weight', '600');
     lbl.setAttribute('fill', '#ffffff');
-    lbl.textContent = msg.type === 'RV-RES' ? 'V✓' : msg.type === 'AE-RES' ? 'OK' : msg.type;
+    lbl.textContent = text;
     pktG.appendChild(lbl);
   }
   svg.appendChild(pktG);
@@ -125,7 +243,6 @@ export function renderTopology(svg, cluster, { dark = false, onToggleLink, onTog
     g.style.cursor = 'pointer';
     g.addEventListener('click', () => onToggleNode(node.id));
 
-    // Arco de timeout para seguidores y candidatos
     if (node.alive && node.role !== ROLE.LEADER) {
       const frac = Math.min(1, node.electionTimerMs / Math.max(1, node.electionTimeoutMs));
       const arc = document.createElementNS(SVG_NS, 'circle');
@@ -170,12 +287,12 @@ export function renderTopology(svg, cluster, { dark = false, onToggleLink, onTog
     g.appendChild(tName);
 
     const roleTag = !node.alive
-      ? 'CAÍDO'
+      ? lang === 'en' ? 'DOWN' : 'CAÍDO'
       : node.role === ROLE.LEADER
-        ? 'LÍDER'
+        ? lang === 'en' ? 'LEADER' : 'LÍDER'
         : node.role === ROLE.CANDIDATE
           ? 'CAND'
-          : 'SEG';
+          : lang === 'en' ? 'FOL' : 'SEG';
     const tRole = document.createElementNS(SVG_NS, 'text');
     tRole.setAttribute('x', x.toFixed(1));
     tRole.setAttribute('y', (y + 8).toFixed(1));

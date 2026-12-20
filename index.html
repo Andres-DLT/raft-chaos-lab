@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body data-view="guided">
   <div class="app-shell">
     <header class="masthead">
       <div class="masthead-brand">
@@ -19,37 +19,68 @@
         <div>
           <h1 data-i18n="appTitle">Raft Chaos Lab</h1>
           <p class="masthead-subtitle" data-i18n="appSubtitle">
-            Consenso distribuido Raft real en el navegador + laboratorio de caos: corta cables, provoca split-brain, mata líderes y observa la recuperación de logs.
+            Observa cómo 5 servidores se ponen de acuerdo para guardar los mismos datos, incluso si se apagan o se corta la red.
           </p>
         </div>
       </div>
 
-      <div class="btn-group">
-        <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
-        <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+      <div class="masthead-controls">
+        <div class="view-toggle" role="group" aria-label="Nivel de interfaz">
+          <button type="button" id="btn-view-guided" class="seg-btn is-active" data-view-target="guided" data-i18n="viewGuided">Guiado</button>
+          <button type="button" id="btn-view-lab" class="seg-btn" data-view-target="lab" data-i18n="viewLab">Laboratorio</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
+          <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+        </div>
       </div>
     </header>
 
     <section class="telemetry-strip" aria-label="Estado del clúster Raft">
       <div class="metric">
-        <span class="metric-label" data-i18n="mTerm">Término máximo</span>
+        <span class="metric-label" data-i18n="mTerm">Elección #</span>
         <strong id="metric-term" class="metric-value mono">T0</strong>
       </div>
       <div class="metric">
-        <span class="metric-label" data-i18n="mLeader">Líder activo</span>
+        <span class="metric-label" data-i18n="mLeader">Líder actual</span>
         <strong id="metric-leader" class="metric-value mono">—</strong>
       </div>
       <div class="metric">
-        <span class="metric-label" data-i18n="mCommitted">Entradas confirmadas</span>
+        <span class="metric-label" data-i18n="mCommitted">Datos confirmados</span>
         <strong id="metric-committed" class="metric-value mono">0</strong>
       </div>
-      <div class="metric">
-        <span class="metric-label" data-i18n="mPackets">RPC en vuelo</span>
+      <div class="metric lab-only">
+        <span class="metric-label" data-i18n="mPackets">Mensajes en vuelo</span>
         <strong id="metric-packets" class="metric-value mono">0</strong>
       </div>
       <div class="metric">
-        <span class="metric-label" data-i18n="mSafety">Invariantes Raft</span>
-        <strong id="metric-safety" class="metric-value mono">3/3 OK</strong>
+        <span class="metric-label" data-i18n="mSafety">Seguridad (Reglas)</span>
+        <strong id="metric-safety" class="metric-value mono">3/3 ✓</strong>
+      </div>
+    </section>
+
+    <!-- RECORRIDO EDUCATIVO VISUAL (5 EXPERIMENTOS EN 1 CLIC) -->
+    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo">
+      <div class="lesson-top">
+        <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
+        <div class="lesson-tabs" role="tablist">
+          <button type="button" class="lesson-tab is-active" data-lesson="0" data-i18n="l1Tab">1. Un líder coordina</button>
+          <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Muere el líder</button>
+          <button type="button" class="lesson-tab" data-lesson="2" data-i18n="l3Tab">3. Split-Brain (3 vs 2)</button>
+          <button type="button" class="lesson-tab" data-lesson="3" data-i18n="l4Tab">4. Reconciliación</button>
+          <button type="button" class="lesson-tab" data-lesson="4" data-i18n="l5Tab">5. Red inestable</button>
+          <button type="button" id="btn-toggle-lessons" class="btn btn-ghost btn-xs" data-i18n="btnHideLessons">Ocultar guía</button>
+        </div>
+      </div>
+      <div class="lesson-body" id="lesson-body">
+        <div class="lesson-copy">
+          <strong id="lesson-title" data-i18n="l1Title">Todos los cambios pasan por un único líder</strong>
+          <p id="lesson-desc" data-i18n="l1Body">Para no contradecirse, los 5 servidores eligen un solo líder. Cuando llega un dato nuevo, el líder lo envía a todos y solo lo confirma cuando la mayoría (3 de 5) responde OK.</p>
+        </div>
+        <div class="lesson-actions">
+          <button type="button" id="btn-lesson-try" class="btn btn-accent" data-i18n="l1Action">Enviar dato y ver copia</button>
+          <button type="button" id="btn-lesson-next" class="btn btn-secondary" data-i18n="btnLessonNext">Siguiente →</button>
+        </div>
       </div>
     </section>
 
@@ -57,14 +88,15 @@
     <section class="chaos-deck" aria-label="Inyección de caos y controles de red">
       <div class="btn-group">
         <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
-        <button type="button" id="btn-write" class="btn btn-accent" data-i18n="btnWrite">+ Escribir comando</button>
-        <button type="button" id="btn-kill-leader" class="btn btn-warn" data-i18n="btnKillLeader">Matar líder</button>
-        <button type="button" id="btn-split-brain" class="btn btn-warn" data-i18n="btnSplitBrain">Split-Brain (3 vs 2)</button>
-        <button type="button" id="btn-isolate-leader" class="btn btn-secondary" data-i18n="btnIsolateLeader">Aislar líder</button>
-        <button type="button" id="btn-heal-all" class="btn btn-secondary" data-i18n="btnHealAll">Sanar red y nodos</button>
+        <button type="button" id="btn-write" class="btn btn-accent" data-i18n="btnWrite">+ Guardar dato</button>
+        <button type="button" id="btn-kill-leader" class="btn btn-warn" data-i18n="btnKillLeader">Apagar líder</button>
+        <button type="button" id="btn-split-brain" class="btn btn-warn" data-i18n="btnSplitBrain">Partir red (3 vs 2)</button>
+        <button type="button" id="btn-isolate-leader" class="btn btn-secondary lab-only" data-i18n="btnIsolateLeader">Aislar líder</button>
+        <button type="button" id="btn-heal-all" class="btn btn-secondary" data-i18n="btnHealAll">Reconectar todo</button>
+        <button type="button" id="btn-open-lab" class="btn btn-ghost btn-xs guided-only" data-i18n="btnOpenLab">Abrir Laboratorio completo →</button>
       </div>
 
-      <div class="network-sliders">
+      <div class="network-sliders lab-only">
         <label class="slider-field">
           <span><span data-i18n="speedLabel">Velocidad</span> <strong id="speed-value" class="mono">1.0×</strong></span>
           <input type="range" id="speed-slider" min="0.2" max="2.5" step="0.1" value="1.0">
@@ -85,36 +117,65 @@
         <div class="card-head">
           <div>
             <h2 data-i18n="topoTitle">Topología interactiva del clúster</h2>
-            <p class="muted-note" data-i18n="topoHint">Clic en un nodo: derribar / reiniciar · Clic en un cable: cortar / reconectar</p>
+            <p class="muted-note" data-i18n="topoHint">Clic en un nodo: apagar / encender · Clic en un cable: cortar / reconectar</p>
           </div>
-          <div class="rpc-legend mono">
-            <span class="pill-rv">RV</span>
-            <span class="pill-ae">AE</span>
-            <span class="pill-ok">OK</span>
-          </div>
+          <button type="button" class="btn-help" data-help="help-topo" aria-expanded="false" data-i18n="btnExplain">?</button>
         </div>
+        <div id="help-topo" class="edu-drawer" hidden data-i18n="helpTopo"></div>
+        <div id="raft-narrator" class="narrator-bar">—</div>
         <div class="svg-stage">
-          <svg id="raft-topology-svg" viewBox="0 0 620 400" preserveAspectRatio="xMidYMid meet"></svg>
+          <svg id="raft-topology-svg" viewBox="0 0 620 408" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div class="visual-legend" aria-label="Leyenda de topología Raft">
+          <span class="leg-item"><i class="leg-dot dot-leader"></i><span data-i18n="legLeader">Líder</span></span>
+          <span class="leg-item"><i class="leg-dot dot-follower"></i><span data-i18n="legFollower">Seguidor</span></span>
+          <span class="leg-item"><i class="leg-dot dot-cand"></i><span data-i18n="legCandidate">Candidato</span></span>
+          <span class="leg-item"><i class="leg-dot dot-down"></i><span data-i18n="legDown">Caído</span></span>
+          <span class="leg-item"><i class="leg-pill pill-rv"></i><span data-i18n="legVote">Pide voto</span></span>
+          <span class="leg-item"><i class="leg-pill pill-ae"></i><span data-i18n="legData">Copia dato</span></span>
+          <span class="leg-item"><i class="leg-pill pill-ok"></i><span data-i18n="legOk">Confirmado</span></span>
+          <span class="leg-item"><i class="leg-cut"></i><span data-i18n="legCut">Cable cortado</span></span>
         </div>
       </article>
 
       <div class="right-column">
         <article class="panel-card">
-          <h2 data-i18n="logsTitle">Logs replicados y máquina de estados</h2>
-          <p class="muted-note" style="margin: -4px 0 10px;" data-i18n="logsHint">Borde sólido = confirmado por quórum · borde punteado = sin confirmar</p>
+          <div class="card-head compact">
+            <div>
+              <h2 data-i18n="logsTitle">Historial compartido (Logs)</h2>
+              <p class="muted-note" data-i18n="logsHint">Borde sólido = confirmado por mayoría (3/5) · borde punteado = pendiente</p>
+            </div>
+            <button type="button" class="btn-help" data-help="help-logs" aria-expanded="false" data-i18n="btnExplain">?</button>
+          </div>
+          <div id="help-logs" class="edu-drawer" hidden data-i18n="helpLogs"></div>
           <div id="raft-log-matrix" class="log-matrix"></div>
         </article>
 
-        <article class="panel-card">
-          <h2 data-i18n="eventsTitle">Bitácora de eventos Raft</h2>
+        <article class="panel-card lab-only">
+          <div class="card-head compact">
+            <h2 data-i18n="eventsTitle">Bitácora técnica de eventos Raft</h2>
+            <button type="button" class="btn-help" data-help="help-events" aria-expanded="false" data-i18n="btnExplain">?</button>
+          </div>
+          <div id="help-events" class="edu-drawer" hidden data-i18n="helpEvents"></div>
           <div id="raft-event-list" class="event-list"></div>
         </article>
       </div>
     </main>
 
     <footer class="site-footer">
-      <span data-i18n="footerNote">Raft Chaos Lab — Protocolo Raft (Ongaro & Ousterhout) + simulador de caos en JS puro</span>
-      <a href="https://github.com/Andres-DLT/raft-chaos-lab" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
+      <div class="footer-top">
+        <span data-i18n="footerNote">Raft Chaos Lab — Protocolo Raft (Ongaro & Ousterhout) + simulador de caos en JS puro</span>
+        <a href="https://github.com/Andres-DLT/raft-chaos-lab" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
+      </div>
+      <nav class="portfolio-strip" aria-label="Portfolio demos">
+        <span class="pf-label" data-i18n="pfSeries">Explora la serie:</span>
+        <a href="https://andres-dlt.github.io/micro-gpt-cristal/">Micro-GPT</a>
+        <a href="https://andres-dlt.github.io/repo-metropolis/">Repo Metropolis</a>
+        <a href="https://andres-dlt.github.io/radiance-sand/">Radiance Sand</a>
+        <a href="https://andres-dlt.github.io/vector-atlas-3d/">Vector Atlas</a>
+        <a href="https://andres-dlt.github.io/raft-chaos-lab/" class="is-current" aria-current="page">Raft</a>
+        <a href="https://andres-dlt.github.io/criaturas-evolutivas/">Criaturas</a>
+      </nav>
     </footer>
   </div>
 

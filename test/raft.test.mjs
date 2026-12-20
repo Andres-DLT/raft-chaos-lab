@@ -78,11 +78,19 @@ test('matar al líder dispara re-elección y auditoría DOM/i18n pasa limpiament
   assert.ok(newLeader && newLeader.id !== oldLeaderId, 'Otro nodo vivo debe convertirse en líder');
   assert.equal(c.verifyInvariants().allSafe, true);
 
+  // Paridad exacta de claves ES y EN
+  const esKeys = Object.keys(I18N.es).sort();
+  const enKeys = Object.keys(I18N.en).sort();
+  assert.deepEqual(esKeys, enKeys, 'Las claves i18n en ES y EN deben coincidir exactamente');
+
   const html = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = await fs.readFile(path.join(ROOT, 'src/app.js'), 'utf8');
   const htmlIds = new Set(Array.from(html.matchAll(/\bid="([^"]+)"/g), (m) => m[1]));
   for (const [, refId] of appJs.matchAll(/\bid\('([^']+)'\)/g)) {
     assert.ok(htmlIds.has(refId), `ID faltante en index.html: ${refId}`);
+  }
+  for (const [, helpId] of html.matchAll(/data-help="([^"]+)"/g)) {
+    assert.ok(htmlIds.has(helpId), `Drawer de ayuda faltante en index.html: ${helpId}`);
   }
   for (const [, key] of html.matchAll(/data-i18n="([^"]+)"/g)) {
     assert.ok(key in I18N.es && key in I18N.en, `Clave i18n faltante: ${key}`);
