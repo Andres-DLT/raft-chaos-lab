@@ -4,7 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Raft Chaos Lab — Consenso Raft en vivo y simulador de caos</title>
-  <meta name="description" content="Implementación real de consenso distribuido Raft en el navegador con simulador de caos: corta cables entre nodos, provoca split-brain, mata líderes, inyecta pérdida de paquetes y verifica los invariantes de seguridad.">
+  <meta name="description" content="Implementación real de consenso distribuido Raft en el navegador con simulador de caos: corta cables entre nodos, provoca split-brain, mata líderes, supera desafíos interactivos y reproduce guiones JSON.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://andres-dlt.github.io/raft-chaos-lab/">
+  <meta property="og:title" content="Raft Chaos Lab — Consenso Raft en vivo y simulador de caos">
+  <meta property="og:description" content="Implementación real de consenso distribuido Raft (Ongaro & Ousterhout) en el navegador: split-brain 3 vs 2, caída de líderes, desafíos en vivo y escenarios JSON reproducibles.">
+  <meta property="og:image" content="https://andres-dlt.github.io/raft-chaos-lab/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Raft Chaos Lab — Clúster de 5 nodos Raft en split-brain 3 vs 2 con envolventes de mayoría/minoría y logs replicados">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Raft Chaos Lab — Consenso Raft en vivo y simulador de caos">
+  <meta name="twitter:description" content="Consenso Raft real + simulador interactivo de caos, split-brain 3 vs 2, desafíos y guiones JSON deterministas.">
+  <meta name="twitter:image" content="https://andres-dlt.github.io/raft-chaos-lab/assets/og.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,18 +37,20 @@
       </div>
 
       <div class="masthead-controls">
-        <div class="view-toggle" role="group" aria-label="Nivel de interfaz">
+        <div class="view-toggle" role="group" aria-label="Nivel de interfaz" data-i18n-aria="ariaView">
           <button type="button" id="btn-view-guided" class="seg-btn is-active" data-view-target="guided" data-i18n="viewGuided">Guiado</button>
           <button type="button" id="btn-view-lab" class="seg-btn" data-view-target="lab" data-i18n="viewLab">Laboratorio</button>
         </div>
         <div class="btn-group">
+          <button type="button" id="btn-copy-link" class="btn btn-ghost" data-i18n="btnCopyLink">Copiar enlace</button>
+          <button type="button" id="btn-tour" class="btn btn-ghost" data-i18n="btnTour">Tour</button>
           <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
           <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
         </div>
       </div>
     </header>
 
-    <section class="telemetry-strip" aria-label="Estado del clúster Raft">
+    <section class="telemetry-strip" aria-label="Estado del clúster Raft" data-i18n-aria="ariaTelemetry">
       <div class="metric">
         <span class="metric-label" data-i18n="mTerm">Elección #</span>
         <strong id="metric-term" class="metric-value mono">T0</strong>
@@ -60,7 +74,7 @@
     </section>
 
     <!-- RECORRIDO EDUCATIVO VISUAL (5 EXPERIMENTOS EN 1 CLIC) -->
-    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo">
+    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
         <div class="lesson-tabs" role="tablist">
@@ -85,7 +99,7 @@
     </section>
 
     <!-- Consola de caos y parámetros de red -->
-    <section class="chaos-deck" aria-label="Inyección de caos y controles de red">
+    <section class="chaos-deck" aria-label="Inyección de caos y controles de red" data-i18n-aria="ariaChaos">
       <div class="btn-group">
         <button type="button" id="btn-pause" class="btn btn-primary" data-i18n="btnPause">Pausar</button>
         <button type="button" id="btn-write" class="btn btn-accent" data-i18n="btnWrite">+ Guardar dato</button>
@@ -122,11 +136,11 @@
           <button type="button" class="btn-help" data-help="help-topo" aria-expanded="false" data-i18n="btnExplain">?</button>
         </div>
         <div id="help-topo" class="edu-drawer" hidden data-i18n="helpTopo"></div>
-        <div id="raft-narrator" class="narrator-bar">—</div>
+        <div id="raft-narrator" class="narrator-bar" aria-live="polite">—</div>
         <div class="svg-stage">
-          <svg id="raft-topology-svg" viewBox="0 0 620 408" preserveAspectRatio="xMidYMid meet"></svg>
+          <svg id="raft-topology-svg" viewBox="0 0 620 408" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Topología interactiva del clúster Raft" data-i18n-aria="ariaTopo"></svg>
         </div>
-        <div class="visual-legend" aria-label="Leyenda de topología Raft">
+        <div class="visual-legend" aria-label="Leyenda de topología Raft" data-i18n-aria="ariaLegend">
           <span class="leg-item"><i class="leg-dot dot-leader"></i><span data-i18n="legLeader">Líder</span></span>
           <span class="leg-item"><i class="leg-dot dot-follower"></i><span data-i18n="legFollower">Seguidor</span></span>
           <span class="leg-item"><i class="leg-dot dot-cand"></i><span data-i18n="legCandidate">Candidato</span></span>
@@ -159,6 +173,81 @@
           <div id="help-events" class="edu-drawer" hidden data-i18n="helpEvents"></div>
           <div id="raft-event-list" class="event-list"></div>
         </article>
+
+        <article id="challenge-scenario-card" class="panel-card" aria-label="Desafíos interactivos y guiones reproducibles" data-i18n-aria="ariaScenario">
+          <div class="card-head compact sc-head">
+            <div class="sc-head-left">
+              <h2 data-i18n="scTitle">Desafíos y guiones JSON</h2>
+              <div class="view-toggle compact-toggle" role="tablist">
+                <button type="button" id="btn-tab-challenges" class="seg-btn is-active" role="tab" aria-selected="true" data-i18n="tabChallenges">Desafíos (3)</button>
+                <button type="button" id="btn-tab-scenarios" class="seg-btn" role="tab" aria-selected="false" data-i18n="tabScenarios">Guion JSON</button>
+              </div>
+            </div>
+            <button type="button" class="btn-help" data-help="help-scenarios" aria-expanded="false" data-i18n="btnExplain">?</button>
+          </div>
+          <div id="help-scenarios" class="edu-drawer" hidden data-i18n="helpScenarios"></div>
+
+          <!-- Pestaña 1: Desafíos interactivos -->
+          <div id="panel-challenges" class="sc-panel">
+            <div class="challenge-tabs" role="tablist">
+              <button type="button" class="lesson-tab is-active" data-challenge="recover_leader" data-i18n="ch1Tab">1. Recuperar líder</button>
+              <button type="button" class="lesson-tab" data-challenge="split_commit" data-i18n="ch2Tab">2. Split + quórum</button>
+              <button type="button" class="lesson-tab" data-challenge="heal_converge" data-i18n="ch3Tab">3. Sanar y converger</button>
+            </div>
+
+            <div class="challenge-summary">
+              <div class="challenge-title-row">
+                <strong id="challenge-title" data-i18n="ch1Title">Recupera el líder en menos de 10 s</strong>
+                <span id="challenge-badge" class="status-badge is-idle mono">Listo</span>
+              </div>
+              <p id="challenge-goal" class="muted-note" data-i18n="ch1Goal"></p>
+            </div>
+
+            <ul id="challenge-steps" class="challenge-steps"></ul>
+
+            <div class="progress-track" aria-hidden="true">
+              <div id="challenge-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+
+            <div id="challenge-status" class="challenge-status is-idle" aria-live="polite"></div>
+
+            <div class="btn-group challenge-actions">
+              <button type="button" id="btn-challenge-start" class="btn btn-accent" data-i18n="chStart">Iniciar desafío</button>
+              <button type="button" id="btn-challenge-stop" class="btn btn-secondary" hidden data-i18n="chStop">Detener</button>
+              <button type="button" id="btn-challenge-next" class="btn btn-ghost" data-i18n="chNext">Siguiente desafío →</button>
+            </div>
+          </div>
+
+          <!-- Pestaña 2: Escenarios JSON reproducibles -->
+          <div id="panel-scenarios" class="sc-panel" hidden>
+            <div class="seed-row">
+              <label class="seed-field" for="input-seed">
+                <span data-i18n="seedLabel">Semilla</span>
+                <input type="number" id="input-seed" class="mono seed-input" min="1" max="2147483647" step="1" value="2026">
+              </label>
+              <button type="button" id="btn-apply-seed" class="btn btn-secondary btn-xs" data-i18n="btnApplySeed">Reiniciar</button>
+              <span id="scenario-recorded" class="recorded-pill mono"></span>
+            </div>
+
+            <div class="btn-group scenario-toolbar">
+              <button type="button" id="btn-export-json" class="btn btn-secondary btn-xs" data-i18n="btnExportJson">Descargar JSON</button>
+              <button type="button" id="btn-copy-json" class="btn btn-secondary btn-xs" data-i18n="btnCopyJson">Copiar JSON</button>
+              <button type="button" id="btn-load-sample" class="btn btn-ghost btn-xs" data-i18n="btnLoadSample">Cargar ejemplo</button>
+              <label class="btn btn-ghost btn-xs file-btn" for="input-import-file" data-i18n="btnImportFile">Subir .json</label>
+              <input type="file" id="input-import-file" accept=".json,application/json" class="sr-only">
+            </div>
+
+            <label class="sc-textarea-label" for="scenario-json-input" data-i18n="scTextareaLabel">Guion JSON reproducible (inspecciona, pega o edita)</label>
+            <textarea id="scenario-json-input" class="scenario-textarea mono" rows="5" spellcheck="false"></textarea>
+
+            <div id="scenario-feedback" class="scenario-feedback" aria-live="polite" hidden></div>
+
+            <div class="btn-group">
+              <button type="button" id="btn-replay-json" class="btn btn-accent btn-xs" data-i18n="btnReplayJson">Reproducir en vivo</button>
+              <button type="button" id="btn-stop-replay" class="btn btn-warn btn-xs" hidden data-i18n="btnStopReplay">Detener guion</button>
+            </div>
+          </div>
+        </article>
       </div>
     </main>
 
@@ -167,8 +256,9 @@
         <span data-i18n="footerNote">Raft Chaos Lab — Protocolo Raft (Ongaro & Ousterhout) + simulador de caos en JS puro</span>
         <a href="https://github.com/Andres-DLT/raft-chaos-lab" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
       </div>
-      <nav class="portfolio-strip" aria-label="Portfolio demos">
+      <nav class="portfolio-strip" aria-label="Demos del portafolio" data-i18n-aria="ariaPortfolio">
         <span class="pf-label" data-i18n="pfSeries">Explora la serie:</span>
+        <a href="https://andres-dlt.github.io/" class="pf-home" data-i18n="pfHome">← Inicio del portafolio</a>
         <a href="https://andres-dlt.github.io/micro-gpt-cristal/">Micro-GPT</a>
         <a href="https://andres-dlt.github.io/repo-metropolis/">Repo Metropolis</a>
         <a href="https://andres-dlt.github.io/radiance-sand/">Radiance Sand</a>
@@ -178,6 +268,29 @@
       </nav>
     </footer>
   </div>
+
+  <!-- Tour de bienvenida (3 pasos, descartable y persistido en localStorage) -->
+  <div id="tour-overlay" class="tour-overlay" hidden>
+    <div class="tour-dialog" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" data-i18n-aria="ariaTour">
+      <div class="tour-top">
+        <span id="tour-step-label" class="tour-kicker mono">Paso 1 de 3</span>
+        <button type="button" id="btn-tour-skip" class="btn btn-ghost btn-xs" data-i18n="tourSkip">Saltar tour</button>
+      </div>
+      <h2 id="tour-title" class="tour-title">1 · Qué ves</h2>
+      <p id="tour-body" class="tour-body"></p>
+      <div class="tour-dots" aria-hidden="true">
+        <span class="tour-dot is-active" data-tour-dot="0"></span>
+        <span class="tour-dot" data-tour-dot="1"></span>
+        <span class="tour-dot" data-tour-dot="2"></span>
+      </div>
+      <div class="tour-actions">
+        <button type="button" id="btn-tour-prev" class="btn btn-secondary" hidden data-i18n="tourPrev">← Atrás</button>
+        <button type="button" id="btn-tour-next" class="btn btn-accent" data-i18n="tourNext">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="src/app.js"></script>
 </body>

@@ -33,6 +33,7 @@ export class RaftCluster {
    */
   constructor({ nodeCount = 5, seed = 2026, latencyMs = 260, dropRate = 0 } = {}) {
     this.nodeCount = nodeCount;
+    this.seed = seed;
     this.rng = new PRNG(seed);
     this.timeMs = 0;
     this.latencyMs = latencyMs;
@@ -48,7 +49,7 @@ export class RaftCluster {
     /** @type {Array<any>} Paquetes RPC volando por la red */
     this.inFlight = [];
 
-    /** @type {Array<{ timeMs: number, kind: string, text: string }>} */
+    /** @type {Array<{ timeMs: number, kind: string, key: string, params: object }>} */
     this.events = [];
 
     /** Registro histórico de líderes elegidos por término (para Election Safety) */
@@ -93,8 +94,9 @@ export class RaftCluster {
     return Math.round(base + this.rng.next() * 1150);
   }
 
-  _logEvent(kind, text) {
-    this.events.unshift({ timeMs: Math.round(this.timeMs), kind, text });
+  /** Registra un evento como clave i18n + parámetros (se traduce al renderizar, no al guardar). */
+  _logEvent(kind, key, params = {}) {
+    this.events.unshift({ timeMs: Math.round(this.timeMs), kind, key, params });
     if (this.events.length > 48) this.events.length = 48;
   }
 
@@ -105,7 +107,15 @@ export class RaftCluster {
   }
 
   getLeader() {
-    return this.nodes.find((n) => n.alive && n.role === ROLE.LEADER) || null;
+    const leaders = this.nodes.filter((n) => n.alive && n.role === ROLE.LEADER);
+    if (!leaders.length) return null;
+    if (leaders.length === 1) return leaders[0];
+    const comps = computeConnectedComponents(this);
+    const compSizeOf = (id) => comps.find((c) => c.includes(id))?.length ?? 1;
+    return leaders.slice().sort((a, b) => {
+      if (b.currentTerm !== a.currentTerm) return b.currentTerm - a.currentTerm;
+      return compSizeOf(b.id) - compSizeOf(a.id) || a.id - b.id;
+    })[0];
   }
 
   isLinkCut(a, b) {
@@ -116,10 +126,10 @@ export class RaftCluster {
     const k = linkKey(a, b);
     if (this.cutLinks.has(k)) {
       this.cutLinks.delete(k);
-      this._logEvent('net', `Cable N${a + 1}↔N${b + 1} reconectado`);
+      this._logEvent('net', 'evLinkUp', { a: a + 1, b: b + 1 });
     } else {
       this.cutLinks.add(k);
-      this._logEvent('chaos', `Cable N${a + 1}↔N${b + 1} cortado`);
+      this._logEvent('chaos', 'evLinkCut', { a: a + 1, b: b + 1 });
     }
   }
 
@@ -130,13 +140,13 @@ export class RaftCluster {
       n.alive = false;
       n.role = ROLE.FOLLOWER;
       n.votesReceived.clear();
-      this._logEvent('chaos', `${n.name} derribado (crash)`);
+      this._logEvent('chaos', 'evNodeCrash', { name: n.name });
     } else {
       n.alive = true;
       n.role = ROLE.FOLLOWER;
       n.electionTimerMs = 0;
       n.electionTimeoutMs = this._randomElectionTimeout();
-      this._logEvent('net', `${n.name} reiniciado (recuperando log)`);
+      this._logEvent('net', 'evNodeReboot', { name: n.name });
     }
   }
 
@@ -157,7 +167,7 @@ export class RaftCluster {
     for (const a of minority) {
       for (const b of majority) this.cutLinks.add(linkKey(a, b));
     }
-    this._logEvent('chaos', 'Partición Split-Brain: {N1, N2} aislados de {N3, N4, N5}');
+    this._logEvent('chaos', 'evSplit');
   }
 
   /** Escenario de caos: aísla todos los enlaces del líder actual. */
@@ -167,7 +177,7 @@ export class RaftCluster {
     for (let i = 0; i < this.nodeCount; i++) {
       if (i !== leader.id) this.cutLinks.add(linkKey(leader.id, i));
     }
-    this._logEvent('chaos', `Líder ${leader.name} aislado del resto del clúster`);
+    this._logEvent('chaos', 'evIsolate', { name: leader.name });
     return true;
   }
 
@@ -183,7 +193,7 @@ export class RaftCluster {
         n.electionTimeoutMs = this._randomElectionTimeout();
       }
     }
-    this._logEvent('net', 'Red sanada y todos los nodos activos');
+    this._logEvent('net', 'evHeal');
   }
 
   /**
@@ -197,7 +207,7 @@ export class RaftCluster {
       target = this.nodes.find((n) => n.alive && n.role === ROLE.LEADER) || null;
     }
     if (!target) {
-      this._logEvent('warn', 'Escritura rechazada: no hay líder elegido aún');
+      this._logEvent('warn', 'evNoLeader');
       return null;
     }
 
@@ -213,7 +223,7 @@ export class RaftCluster {
     target.log.push(entry);
     target.matchIndex[target.id] = entry.index;
     target.nextIndex[target.id] = entry.index + 1;
-    this._logEvent('client', `Cliente → ${target.name} [T${entry.term}#${entry.index}]: ${cmd}`);
+    this._logEvent('client', 'evClient', { name: target.name, term: entry.term, index: entry.index, cmd });
     this._broadcastAppendEntries(target);
     return { leaderId: target.id, entry };
   }
@@ -252,7 +262,7 @@ export class RaftCluster {
     node.electionTimeoutMs = this._randomElectionTimeout();
 
     const last = this.getLastLogInfo(node);
-    this._logEvent('election', `${node.name} inicia elección · Término ${node.currentTerm}`);
+    this._logEvent('election', 'evElection', { name: node.name, term: node.currentTerm });
 
     for (let peer = 0; peer < this.nodeCount; peer++) {
       if (peer === node.id) continue;
@@ -278,7 +288,7 @@ export class RaftCluster {
       this.leadersByTerm.set(node.currentTerm, new Set());
     }
     this.leadersByTerm.get(node.currentTerm).add(node.id);
-    this._logEvent('leader', `${node.name} elegido LÍDER del Término ${node.currentTerm}`);
+    this._logEvent('leader', 'evLeader', { name: node.name, term: node.currentTerm });
     this._broadcastAppendEntries(node);
   }
 
@@ -388,7 +398,7 @@ export class RaftCluster {
         if (existing && existing.term !== entry.term) {
           node.log.length = idx;
           node.lastConflictMs = this.timeMs;
-          this._logEvent('recover', `${node.name} truncó log conflictivo desde #${idx + 1}`);
+          this._logEvent('recover', 'evTruncate', { name: node.name, index: idx + 1 });
         }
         if (!node.log[idx]) {
           node.log.push({ ...entry });
@@ -422,7 +432,7 @@ export class RaftCluster {
           if (count >= this.quorum) {
             node.commitIndex = N;
             this._applyCommitted(node);
-            this._logEvent('commit', `Quórum (${count}/${this.nodeCount}) confirmó #${N} (${node.log[N - 1].command})`);
+            this._logEvent('commit', 'evCommit', { count, total: this.nodeCount, index: N, cmd: node.log[N - 1].command });
             break;
           }
         }
@@ -523,3 +533,30 @@ export class RaftCluster {
     };
   }
 }
+
+/** Calcula las componentes conexas de nodos vivos según los enlaces no cortados. */
+export function computeConnectedComponents(cluster) {
+  const visited = new Set();
+  const comps = [];
+  for (const n of cluster.nodes) {
+    if (!n.alive || visited.has(n.id)) continue;
+    const comp = [];
+    const stack = [n.id];
+    visited.add(n.id);
+    while (stack.length) {
+      const cur = stack.pop();
+      comp.push(cur);
+      for (const other of cluster.nodes) {
+        if (!other.alive || visited.has(other.id)) continue;
+        if (!cluster.isLinkCut(cur, other.id)) {
+          visited.add(other.id);
+          stack.push(other.id);
+        }
+      }
+    }
+    comp.sort((a, b) => a - b);
+    comps.push(comp);
+  }
+  return comps;
+}
+

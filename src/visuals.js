@@ -4,10 +4,13 @@
  * y matriz de logs replicados.
  */
 
-import { ROLE } from './raft.js';
+import { ROLE, computeConnectedComponents } from './raft.js';
+import { createTranslator } from './i18n.js';
+
+export { computeConnectedComponents };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const TERM_COLORS = ['#1b4d89', '#176962', '#a6690d', '#c2451f', '#5c4d7d', '#396b54'];
+const TERM_COLORS = ['#1b4d89', '#176962', '#8f5807', '#b03a16', '#5c4d7d', '#2f634c'];
 
 function nodePositions(count, cx, cy, r) {
   return Array.from({ length: count }, (_, i) => {
@@ -16,42 +19,24 @@ function nodePositions(count, cx, cy, r) {
   });
 }
 
-function packetColor(type, dark) {
-  if (type === 'RV' || type === 'RV-RES') return dark ? '#d89b3c' : '#a6690d';
-  if (type === 'AE') return dark ? '#5c98dc' : '#1b4d89';
-  return dark ? '#49b3a9' : '#176962';
-}
-
-export function computeConnectedComponents(cluster) {
-  const visited = new Set();
-  const comps = [];
-  for (const n of cluster.nodes) {
-    if (!n.alive || visited.has(n.id)) continue;
-    const comp = [];
-    const stack = [n.id];
-    visited.add(n.id);
-    while (stack.length) {
-      const cur = stack.pop();
-      comp.push(cur);
-      for (const other of cluster.nodes) {
-        if (!other.alive || visited.has(other.id)) continue;
-        if (!cluster.isLinkCut(cur, other.id)) {
-          visited.add(other.id);
-          stack.push(other.id);
-        }
-      }
-    }
-    comp.sort((a, b) => a - b);
-    comps.push(comp);
-  }
-  return comps;
+function packetPillFill(type, dark) {
+  // Fondos con contraste >= 4.5:1 contra texto #ffffff en ambos temas
+  if (type === 'RV' || type === 'RV-RES') return dark ? '#8f5807' : '#965c08';
+  if (type === 'AE') return dark ? '#1f5a9e' : '#1b4d89';
+  return dark ? '#14635c' : '#176962';
 }
 
 export function renderTopology(
   svg,
   cluster,
-  { dark = false, guided = true, lang = 'es', onToggleLink, onToggleNode }
+  { dark = false, guided = true, lang = 'es', i18n = null, onToggleLink, onToggleNode }
 ) {
+  const tr = i18n || createTranslator(lang);
+  const prevFocus =
+    typeof document !== 'undefined' && svg.contains(document.activeElement)
+      ? document.activeElement.getAttribute('data-topo-focus')
+      : null;
+
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   const W = 620;
   const H = 408;
@@ -59,12 +44,14 @@ export function renderTopology(
 
   const pos = nodePositions(cluster.nodeCount, W / 2, H / 2 + 12, 142);
   const ink = dark ? '#ece7dc' : '#171511';
-  const faint = dark ? '#877f72' : '#8a8275';
+  const faint = dark ? '#a89f90' : '#5e584d';
   const surface = dark ? '#23201c' : '#ffffff';
-  const vermilion = dark ? '#e06d49' : '#c2451f';
-  const cobalt = dark ? '#5c98dc' : '#1b4d89';
-  const teal = dark ? '#49b3a9' : '#176962';
-  const ochre = dark ? '#d89b3c' : '#a6690d';
+  const vermilion = dark ? '#f08966' : '#b03a16';
+  const vermilionPill = dark ? '#b83c17' : '#b03a16';
+  const cobalt = dark ? '#6ca8ea' : '#1b4d89';
+  const teal = dark ? '#4fc2b7' : '#176962';
+  const tealPill = dark ? '#14635c' : '#176962';
+  const ochre = dark ? '#e3aa4a' : '#8f5807';
 
   // 0. Envolventes visuales de quórum (Mayoría vs. Minoría) cuando hay partición o nodos caídos
   const comps = computeConnectedComponents(cluster);
@@ -75,7 +62,8 @@ export function renderTopology(
     for (const comp of comps) {
       if (!comp.length) continue;
       const isMajority = comp.length >= cluster.quorum;
-      const color = isMajority ? teal : vermilion;
+      const strokeColor = isMajority ? teal : vermilion;
+      const pillFill = isMajority ? tealPill : vermilionPill;
       let minX = Infinity;
       let maxX = -Infinity;
       let minY = Infinity;
@@ -98,22 +86,24 @@ export function renderTopology(
       box.setAttribute('width', rw.toFixed(1));
       box.setAttribute('height', rh.toFixed(1));
       box.setAttribute('rx', '26');
-      box.setAttribute('fill', isMajority ? (dark ? 'rgba(73,179,169,0.08)' : 'rgba(23,105,98,0.06)') : (dark ? 'rgba(224,109,73,0.10)' : 'rgba(194,69,31,0.07)'));
-      box.setAttribute('stroke', color);
+      box.setAttribute(
+        'fill',
+        isMajority
+          ? dark ? 'rgba(79,194,183,0.09)' : 'rgba(23,105,98,0.06)'
+          : dark ? 'rgba(240,137,102,0.10)' : 'rgba(176,58,22,0.07)'
+      );
+      box.setAttribute('stroke', strokeColor);
       box.setAttribute('stroke-width', '1.8');
       box.setAttribute('stroke-dasharray', isMajority ? '6 4' : '4 4');
       box.style.pointerEvents = 'none';
       partG.appendChild(box);
 
-      const labelTxt = isMajority
-        ? lang === 'en'
-          ? `Majority ${comp.length}/${cluster.nodeCount} ✓`
-          : `Mayoría ${comp.length}/${cluster.nodeCount} ✓`
-        : lang === 'en'
-          ? `Minority ${comp.length}/${cluster.nodeCount} ✗`
-          : `Minoría ${comp.length}/${cluster.nodeCount} ✗`;
+      const labelTxt = tr.t(isMajority ? 'hullMajority' : 'hullMinority', {
+        n: comp.length,
+        total: cluster.nodeCount,
+      });
 
-      const pillW = 128;
+      const pillW = 134;
       const pillX = Math.max(8, Math.min(W - pillW - 8, (minX + maxX) / 2 - pillW / 2));
       const pillY = Math.max(6, ry - 12);
 
@@ -123,7 +113,7 @@ export function renderTopology(
       pill.setAttribute('width', String(pillW));
       pill.setAttribute('height', '20');
       pill.setAttribute('rx', '10');
-      pill.setAttribute('fill', color);
+      pill.setAttribute('fill', pillFill);
       pill.style.pointerEvents = 'none';
       partG.appendChild(pill);
 
@@ -148,6 +138,18 @@ export function renderTopology(
     for (let b = a + 1; b < cluster.nodeCount; b++) {
       const cut = cluster.isLinkCut(a, b);
       const hitLine = document.createElementNS(SVG_NS, 'line');
+      hitLine.setAttribute('class', 'topo-link');
+      hitLine.setAttribute('data-topo-focus', `link-${a}-${b}`);
+      hitLine.setAttribute('tabindex', '0');
+      hitLine.setAttribute('role', 'button');
+      hitLine.setAttribute(
+        'aria-label',
+        tr.t('linkAria', {
+          a: a + 1,
+          b: b + 1,
+          state: tr.t(cut ? 'linkStateCut' : 'linkStateUp'),
+        })
+      );
       hitLine.setAttribute('x1', pos[a].x.toFixed(1));
       hitLine.setAttribute('y1', pos[a].y.toFixed(1));
       hitLine.setAttribute('x2', pos[b].x.toFixed(1));
@@ -156,13 +158,19 @@ export function renderTopology(
       hitLine.setAttribute('stroke-width', '14');
       hitLine.style.cursor = 'pointer';
       hitLine.addEventListener('click', () => onToggleLink(a, b));
+      hitLine.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onToggleLink(a, b);
+        }
+      });
 
       const line = document.createElementNS(SVG_NS, 'line');
       line.setAttribute('x1', pos[a].x.toFixed(1));
       line.setAttribute('y1', pos[a].y.toFixed(1));
       line.setAttribute('x2', pos[b].x.toFixed(1));
       line.setAttribute('y2', pos[b].y.toFixed(1));
-      line.setAttribute('stroke', cut ? vermilion : dark ? 'rgba(236,231,220,0.22)' : 'rgba(23,21,17,0.18)');
+      line.setAttribute('stroke', cut ? vermilion : dark ? 'rgba(236,231,220,0.24)' : 'rgba(23,21,17,0.20)');
       line.setAttribute('stroke-width', cut ? '2.2' : '1.6');
       if (cut) line.setAttribute('stroke-dasharray', '6 6');
       line.style.pointerEvents = 'none';
@@ -197,16 +205,18 @@ export function renderTopology(
     const t = Math.max(0, Math.min(1, msg.progress));
     const px = p1.x + (p2.x - p1.x) * t;
     const py = p1.y + (p2.y - p1.y) * t;
-    const col = msg.dropped ? vermilion : packetColor(msg.type, dark);
+    const col = msg.dropped ? vermilionPill : packetPillFill(msg.type, dark);
 
     let text;
     if (guided) {
-      if (msg.type === 'RV') text = lang === 'en' ? 'Vote' : 'Voto';
-      else if (msg.type === 'RV-RES') text = 'V✓';
-      else if (msg.type === 'AE') text = lang === 'en' ? 'Data' : 'Dato';
-      else text = 'OK';
+      if (msg.type === 'RV') text = tr.t('pktVote');
+      else if (msg.type === 'RV-RES') text = msg.payload?.voteGranted === false ? 'V✗' : 'V✓';
+      else if (msg.type === 'AE') text = tr.t('pktData');
+      else text = msg.payload?.success === false ? 'NO' : 'OK';
     } else {
-      text = msg.type === 'RV-RES' ? 'V✓' : msg.type === 'AE-RES' ? 'OK' : msg.type;
+      if (msg.type === 'RV-RES') text = msg.payload?.voteGranted === false ? 'V✗' : 'V✓';
+      else if (msg.type === 'AE-RES') text = msg.payload?.success === false ? 'NO' : 'OK';
+      else text = msg.type;
     }
 
     const pw = guided ? 36 : 30;
@@ -239,9 +249,36 @@ export function renderTopology(
 
   cluster.nodes.forEach((node, idx) => {
     const { x, y } = pos[idx];
+    const roleTag = !node.alive
+      ? tr.t('roleDown')
+      : node.role === ROLE.LEADER
+        ? tr.t('roleLeader')
+        : node.role === ROLE.CANDIDATE
+          ? tr.t('roleCandidate')
+          : tr.t('roleFollower');
+
     const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'topo-node');
+    g.setAttribute('data-topo-focus', `node-${node.id}`);
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute(
+      'aria-label',
+      tr.t('nodeAria', {
+        name: node.name,
+        role: roleTag,
+        term: node.currentTerm,
+        commits: node.commitIndex,
+      })
+    );
     g.style.cursor = 'pointer';
     g.addEventListener('click', () => onToggleNode(node.id));
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onToggleNode(node.id);
+      }
+    });
 
     if (node.alive && node.role !== ROLE.LEADER) {
       const frac = Math.min(1, node.electionTimerMs / Math.max(1, node.electionTimeoutMs));
@@ -286,13 +323,6 @@ export function renderTopology(
     tName.textContent = node.name;
     g.appendChild(tName);
 
-    const roleTag = !node.alive
-      ? lang === 'en' ? 'DOWN' : 'CAÍDO'
-      : node.role === ROLE.LEADER
-        ? lang === 'en' ? 'LEADER' : 'LÍDER'
-        : node.role === ROLE.CANDIDATE
-          ? 'CAND'
-          : lang === 'en' ? 'FOL' : 'SEG';
     const tRole = document.createElementNS(SVG_NS, 'text');
     tRole.setAttribute('x', x.toFixed(1));
     tRole.setAttribute('y', (y + 8).toFixed(1));
@@ -318,9 +348,17 @@ export function renderTopology(
   });
 
   svg.appendChild(nodesG);
+
+  if (prevFocus) {
+    const restore = svg.querySelector(`[data-topo-focus="${prevFocus}"]`);
+    if (restore && typeof restore.focus === 'function') {
+      restore.focus({ preventScroll: true });
+    }
+  }
 }
 
-export function renderLogMatrix(container, cluster) {
+export function renderLogMatrix(container, cluster, i18n = null) {
+  const tr = i18n || createTranslator('es');
   const maxLen = Math.max(6, ...cluster.nodes.map((n) => n.log.length));
   container.innerHTML = '';
 
@@ -335,7 +373,12 @@ export function renderLogMatrix(container, cluster) {
 
     const head = document.createElement('div');
     head.className = 'log-node-meta mono';
-    head.innerHTML = `<strong>${node.name}</strong><span>T${node.currentTerm} · ${kvPairs || 'vacío'}</span>`;
+    const strong = document.createElement('strong');
+    strong.textContent = node.name;
+    const meta = document.createElement('span');
+    meta.textContent = `T${node.currentTerm} · ${kvPairs || tr.t('logEmpty')}`;
+    head.appendChild(strong);
+    head.appendChild(meta);
 
     const slots = document.createElement('div');
     slots.className = 'log-slots';
@@ -351,8 +394,17 @@ export function renderLogMatrix(container, cluster) {
         slot.className = `log-slot mono${committed ? ' is-committed' : ' is-uncommitted'}`;
         slot.style.borderColor = col;
         if (committed) slot.style.backgroundColor = `${col}22`;
-        slot.title = `#${entry.index} (T${entry.term}) ${entry.command} — ${committed ? 'confirmado' : 'pendiente'}`;
-        slot.innerHTML = `<span class="slot-term">T${entry.term}</span><span class="slot-cmd">${entry.command.replace('SET ', '')}</span>`;
+        slot.title = `#${entry.index} (T${entry.term}) ${entry.command} — ${tr.t(
+          committed ? 'logCommitted' : 'logPending'
+        )}`;
+        const sTerm = document.createElement('span');
+        sTerm.className = 'slot-term';
+        sTerm.textContent = `T${entry.term}`;
+        const sCmd = document.createElement('span');
+        sCmd.className = 'slot-cmd';
+        sCmd.textContent = entry.command.replace(/^SET\s+/, '');
+        slot.appendChild(sTerm);
+        slot.appendChild(sCmd);
       }
       slots.appendChild(slot);
     }
