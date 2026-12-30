@@ -1,10 +1,12 @@
 # Raft Chaos Lab
 
-[Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de raft-chaos-lab](https://andres-dlt.github.io/?lang=es&q=raft-chaos-lab)
+**[Simular una partición de red](https://andres-dlt.github.io/raft-chaos-lab/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=raft-chaos-lab)
+
+Aísla al líder del grupo de cinco servidores. Los otros cuatro pueden elegir un sustituto. El líder aislado puede conservar entradas que la mayoría no ha confirmado. Exigir una mayoría evita que los dos lados consoliden decisiones incompatibles.
 
 [Código](#guía-del-código) · [Inicio local](#ejecutar-y-probar) · [Experimento de aislamiento](#experimento-de-aislamiento) · [Qué fallos puedes provocar](#qué-fallos-puedes-provocar)
 
-[Abrir el laboratorio](https://andres-dlt.github.io/raft-chaos-lab/) · [Motor de consenso](src/raft.js) · [Experimentos reproducibles](test/raft.test.mjs)
+[Motor de consenso](src/raft.js) · [Experimentos reproducibles](test/raft.test.mjs)
 
 **¿Qué pasa si el líder sigue vivo, pero pierde contacto con el resto del clúster?** Este simulador de cinco nodos permite cortar la red mientras se replican comandos. Está pensado para estudiar sistemas distribuidos, preparar una intervención ante fallos o explicar en clase por qué una escritura aceptada puede seguir sin confirmar.
 
