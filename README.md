@@ -1,6 +1,6 @@
 # Raft Chaos Lab
 
-**[Simular una partición de red](https://andres-dlt.github.io/raft-chaos-lab/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=raft-chaos-lab)
+**[Simular una partición de red](https://andres-dlt.github.io/raft-chaos-lab/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=raft-chaos-lab) · [English guide](README.en.md)
 
 Aísla al líder del grupo de cinco servidores. Los otros cuatro pueden elegir un sustituto. El líder aislado puede conservar entradas que la mayoría no ha confirmado. Exigir una mayoría evita que los dos lados consoliden decisiones incompatibles.
 
