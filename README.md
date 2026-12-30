@@ -2,6 +2,8 @@
 
 [Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de raft-chaos-lab](https://andres-dlt.github.io/?lang=es&q=raft-chaos-lab)
 
+[Código](#guía-del-código) · [Inicio local](#ejecutar-y-probar) · [Experimento de aislamiento](#experimento-de-aislamiento) · [Qué fallos puedes provocar](#qué-fallos-puedes-provocar)
+
 [Abrir el laboratorio](https://andres-dlt.github.io/raft-chaos-lab/) · [Motor de consenso](src/raft.js) · [Experimentos reproducibles](test/raft.test.mjs)
 
 **¿Qué pasa si el líder sigue vivo, pero pierde contacto con el resto del clúster?** Este simulador de cinco nodos permite cortar la red mientras se replican comandos. Está pensado para estudiar sistemas distribuidos, preparar una intervención ante fallos o explicar en clase por qué una escritura aceptada puede seguir sin confirmar.
@@ -9,6 +11,10 @@
 ## Guía del código
 
 La elección y la replicación se simulan en [`src/raft.js`](src/raft.js). Para reproducir una partición, empieza con [`src/scenarios.js`](src/scenarios.js) y observa si el líder aislado logra confirmar una escritura sin mayoría. La representación se controla en [`src/visuals.js`](src/visuals.js).
+
+### Comprobación práctica
+
+Durante una partición, distingue la entrada que aparece en un registro de la entrada confirmada por el grupo. Observa el término y el índice de confirmación a ambos lados del corte. Al reconectar, comprueba qué entradas permanecen.
 
 ## Experimento de aislamiento
 
