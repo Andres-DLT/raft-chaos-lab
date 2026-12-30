@@ -305,6 +305,7 @@ class RaftChaosApp {
     document.querySelectorAll('.lesson-tab[data-lesson]').forEach((tab) => {
       const ti = Number(tab.dataset.lesson);
       tab.classList.toggle('is-active', ti === this.activeLesson);
+      tab.setAttribute('aria-pressed', String(ti === this.activeLesson));
       tab.classList.toggle('is-done', this.lessonsDone.has(ti));
     });
     if (syncUrl) this._syncUrl();
@@ -769,6 +770,7 @@ class RaftChaosApp {
     document.querySelectorAll('.lesson-tab[data-challenge]').forEach((tab) => {
       const cid = tab.dataset.challenge;
       tab.classList.toggle('is-active', cid === snap.id);
+      tab.setAttribute('aria-pressed', String(cid === snap.id));
       tab.classList.toggle('is-done', snap.completedIds.has(cid));
     });
 

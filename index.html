@@ -77,7 +77,7 @@
     <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
-        <div class="lesson-tabs" role="tablist">
+        <div class="lesson-tabs" role="group">
           <button type="button" class="lesson-tab is-active" data-lesson="0" data-i18n="l1Tab">1. Un líder coordina</button>
           <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Muere el líder</button>
           <button type="button" class="lesson-tab" data-lesson="2" data-i18n="l3Tab">3. Split-Brain (3 vs 2)</button>
@@ -138,7 +138,7 @@
         <div id="help-topo" class="edu-drawer" hidden data-i18n="helpTopo"></div>
         <div id="raft-narrator" class="narrator-bar" aria-live="polite">—</div>
         <div class="svg-stage">
-          <svg id="raft-topology-svg" viewBox="0 0 620 408" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Topología interactiva del clúster Raft" data-i18n-aria="ariaTopo"></svg>
+          <svg id="raft-topology-svg" viewBox="0 0 620 408" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Topología interactiva del clúster Raft" data-i18n-aria="ariaTopo"></svg>
         </div>
         <div class="visual-legend" aria-label="Leyenda de topología Raft" data-i18n-aria="ariaLegend">
           <span class="leg-item"><i class="leg-dot dot-leader"></i><span data-i18n="legLeader">Líder</span></span>
@@ -189,7 +189,7 @@
 
           <!-- Pestaña 1: Desafíos interactivos -->
           <div id="panel-challenges" class="sc-panel">
-            <div class="challenge-tabs" role="tablist">
+            <div class="challenge-tabs" role="group">
               <button type="button" class="lesson-tab is-active" data-challenge="recover_leader" data-i18n="ch1Tab">1. Recuperar líder</button>
               <button type="button" class="lesson-tab" data-challenge="split_commit" data-i18n="ch2Tab">2. Split + quórum</button>
               <button type="button" class="lesson-tab" data-challenge="heal_converge" data-i18n="ch3Tab">3. Sanar y converger</button>

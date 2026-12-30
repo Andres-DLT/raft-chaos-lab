@@ -320,7 +320,8 @@ export function renderTopology(
     tName.setAttribute('font-size', '13.5');
     tName.setAttribute('font-weight', '700');
     tName.setAttribute('fill', !node.alive ? vermilion : ink);
-    tName.textContent = node.name;
+    // Separate the three SVG text runs when the browser reads them as one label.
+    tName.textContent = node.name + ' ';
     g.appendChild(tName);
 
     const tRole = document.createElementNS(SVG_NS, 'text');
@@ -331,7 +332,7 @@ export function renderTopology(
     tRole.setAttribute('font-size', '9');
     tRole.setAttribute('font-weight', '600');
     tRole.setAttribute('fill', strokeCol);
-    tRole.textContent = roleTag;
+    tRole.textContent = roleTag + ' ';
     g.appendChild(tRole);
 
     const tTerm = document.createElementNS(SVG_NS, 'text');
